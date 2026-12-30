@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Pushes the vault's git history to the private GitLab mirror.
+# Pushes the vault's git history to a private git mirror (GitHub or GitLab).
 #
 # Install as a cron job on the server, e.g. every 15 minutes:
 #   */15 * * * * ~/docker-stack/push-mirror.sh >> ~/.local/state/obsydian-mirror.log 2>&1
 #
 # Deliberately separate from the server process: a failed push must never be
-# able to fail a sync. If GitLab is unreachable the next run catches up.
+# able to fail a sync. If the mirror is unreachable the next run catches up.
 set -euo pipefail
 
 DATA_DIR="${OBSYDIAN_DATA_DIR:-/mnt/docker/appdata/obsydian-sync/data}"
@@ -20,7 +20,16 @@ cd "$DATA_DIR"
 
 if ! git remote get-url "$REMOTE" >/dev/null 2>&1; then
   cat >&2 <<'MSG'
-No mirror remote configured. Create a private project on gitlab.com and a
+No mirror remote configured.
+
+GitHub: create a private repo and an SSH key outside the data directory, add the
+public half to that repo as a deploy key with write access, then:
+
+  cd /mnt/docker/appdata/obsydian-sync/data
+  git remote add origin git@github.com:you/obsidian-vault.git
+  git config core.sshCommand "ssh -i $HOME/.config/obsydian-mirror/deploy_key -o IdentitiesOnly=yes"
+
+GitLab: create a private project on gitlab.com and a
 Project Access Token with the write_repository scope, then:
 
   # The token goes OUTSIDE the data directory. /mnt/docker/appdata is what the
@@ -36,7 +45,7 @@ Project Access Token with the write_repository scope, then:
   git remote add origin https://gitlab.com/you/obsidian-vault.git
   git config credential.helper "store --file=$HOME/.config/obsydian-mirror/credentials"
 
-No device ever talks to GitLab; only this script does.
+No device ever talks to the mirror; only this script does.
 MSG
   exit 1
 fi

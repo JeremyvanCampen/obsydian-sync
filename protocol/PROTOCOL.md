@@ -458,14 +458,14 @@ single-writer process, it survives a truncated final line (drop it and continue)
 and it diffs sanely in git.
 
 The data directory **is** a git repository. The server commits after a debounce
-following each successful append; a cron pushes to the GitLab mirror. A failed
+following each successful append; a cron pushes to the git mirror. A failed
 push **MUST NOT** fail a sync.
 
 ---
 
 ## 8. Threat model
 
-**Protected against:** a reader of the server's disk, of the GitLab mirror, or
+**Protected against:** a reader of the server's disk, of the git mirror, or
 of the network learns nothing about note contents, names, or folder structure.
 A tampered ciphertext fails AEAD verification and is rejected, not silently
 accepted.
