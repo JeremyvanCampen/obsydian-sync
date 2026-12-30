@@ -3,7 +3,7 @@
 //! This is the safety net that makes end-to-end encryption acceptable. Without
 //! it, a plugin bug or a lost laptop turns the vault into noise. It reads the
 //! server's data directory directly, so it works when the server does not: from
-//! a filesystem backup, a git checkout of the GitLab mirror, or a copied folder.
+//! a filesystem backup, a checkout of the git mirror, or a copied folder.
 //!
 //! Run it as a drill from time to time. An untested backup is not a backup.
 

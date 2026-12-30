@@ -1,6 +1,6 @@
 # Setting up Obsydian Sync
 
-Everything here needs a human: a real terminal for `sudo`, a browser for GitLab,
+Everything here needs a human: a real terminal for `sudo`, a browser for GitHub,
 and devices to install on. Nothing in this file has been run — it is the
 handover, not a record.
 
@@ -146,25 +146,29 @@ host.** Public proxy hosts stay exactly two: `jellyfin` and `requests`.
 
 ---
 
-## 4. The GitLab mirror
+## 4. The git mirror
 
-Create a **private** project on gitlab.com, then a Project Access Token with the
-`write_repository` scope.
+Create a **private** repo on GitHub for the vault. The server gets an SSH deploy
+key that can write to that one repo and reach nothing else in your account.
 
-**The token must not go in the remote URL.** `/mnt/docker/appdata` is exactly
-what your backup job replicates to off-site storage, so a credential in
-`.git/config` would be copied off-site in cleartext — and it is the one piece of
-this system that is not already ciphertext. Keep it outside that tree:
+**The private key must stay out of the data directory.** `/mnt/docker/appdata` is
+exactly what your backup job replicates to off-site storage, and the key is the
+one piece of this system that is not already ciphertext:
 
 ```sh
-mkdir -p ~/.config/obsydian-mirror
-umask 077
-printf 'https://oauth2:%s@gitlab.com\n' '<TOKEN>' > ~/.config/obsydian-mirror/credentials
-chmod 600 ~/.config/obsydian-mirror/credentials
+mkdir -p ~/.config/obsydian-mirror && chmod 700 ~/.config/obsydian-mirror
+ssh-keygen -t ed25519 -N "" -C obsidian-vault-mirror -f ~/.config/obsydian-mirror/deploy_key
+cat ~/.config/obsydian-mirror/deploy_key.pub
+```
 
+Add that public line under the repo's Settings → Deploy keys, with **Allow write
+access** on. Then:
+
+```sh
 cd /mnt/docker/appdata/obsydian-sync/data
-git remote add origin https://gitlab.com/you/obsidian-vault.git
-git config credential.helper "store --file=$HOME/.config/obsydian-mirror/credentials"
+git remote add origin git@github.com:you/obsidian-vault.git
+git config core.sshCommand "ssh -i $HOME/.config/obsydian-mirror/deploy_key -o IdentitiesOnly=yes"
+git ls-remote origin   # once by hand: check GitHub's host key before accepting it
 
 cp ~/obsydian-sync/docker/push-mirror.sh ~/docker-stack/
 cp ~/obsydian-sync/docker/check-mirror.sh ~/docker-stack/
@@ -174,19 +178,22 @@ crontab -e    # */15 * * * * ~/docker-stack/push-mirror.sh >> ~/.local/state/obs
 
 `check-mirror.sh` is a dead-man's switch: set `MIRROR_HC_URL` to a
 healthchecks.io check in `~/.config/homeserver-monitor/config.env` and it pings
-only while the mirror is healthy. It fails 30 days before the token expires
-(`MIRROR_WARN_DAYS`), when GitLab rejects the token, and when GitLab has been
-behind the server for over an hour. An expired token otherwise shows up only
-in the push log, and the mirror quietly stops being a backup.
+only while the mirror is healthy. It fails when the mirror cannot be read, and
+when it has been behind the server for over an hour. A removed key otherwise
+shows up only in the push log, and the mirror quietly stops being a backup.
+
+A private GitLab project works too, with a project access token over https;
+`push-mirror.sh` prints those steps when no remote is set. The check then also
+fails 30 days before the token expires (`MIRROR_WARN_DAYS`).
 
 `push-mirror.sh` refuses to run if it finds a credential embedded in the remote
 URL, rather than letting it sit there unnoticed.
 
-No device ever talks to GitLab; only this script does. What is pushed is
-ciphertext, so the mirror is useless to GitLab and complete to you.
+No device ever talks to the mirror; only this script does. What is pushed is
+ciphertext, so the mirror is useless to its host and complete to you.
 
 Note the data directory is also inside `/mnt/docker/appdata`, so the existing
-nightly backup job already copies it to local and off-site storage — the GitLab mirror is a second off-site copy, not the only one.
+nightly backup job already copies it to local and off-site storage — the git mirror is a second off-site copy, not the only one.
 
 ---
 

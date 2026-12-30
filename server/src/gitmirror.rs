@@ -5,7 +5,7 @@
 //! to `obsydian-restore` as a data directory. (Point-in-time recovery *within*
 //! a snapshot comes from the append-only journal and `--at-seq`, not from git.)
 //!
-//! Pushing to the GitLab mirror is a separate cron job, deliberately: a network
+//! Pushing to the git mirror is a separate cron job, deliberately: a network
 //! failure must never be able to fail a sync.
 
 use crate::config::GitConfig;

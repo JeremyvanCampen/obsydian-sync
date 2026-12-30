@@ -18,7 +18,7 @@ max_batch_entries = 1000
 gc_grace_secs = 86400        # never collect blobs younger than this (24h)
 
 [git]
-# Commit the data dir after writes settle, for the GitLab mirror.
+# Commit the data dir after writes settle, for the git mirror.
 enabled = false
 debounce_secs = 30
 

@@ -1,8 +1,8 @@
 //! Reading a server data directory directly off disk.
 //!
 //! Deliberately does not speak HTTP: the whole point of this tool is to work
-//! when the server does not — from a filesystem backup, a git checkout of the
-//! GitLab mirror, or a copied folder.
+//! when the server does not — from a filesystem backup, a checkout of the
+//! git mirror, or a copied folder.
 
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;

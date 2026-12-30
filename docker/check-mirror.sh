@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Dead-man's switch for the GitLab mirror: pings a healthchecks URL only while
+# Dead-man's switch for the git mirror: pings a healthchecks URL only while
 # the mirror is healthy. Silence or a /fail ping means it needs attention.
 #
 # Install as a daily cron job on the server, e.g.:
 #   0 9 * * * ~/docker-stack/check-mirror.sh >/dev/null 2>&1
 #
 # Healthy means all of:
-#   - the access token is active and more than WARN_DAYS from expiry;
-#   - GitLab holds the server's latest commit, or that commit is recent enough
+#   - with an https GitLab remote: the access token is active and more than
+#     WARN_DAYS from expiry (an SSH deploy key, as on GitHub, does not expire);
+#   - the mirror answers and holds the server's latest commit, or that commit is recent enough
 #     that the next push-mirror.sh run will still deliver it.
 #
 # Without the first check, an expired token is noticed only by the push log,
@@ -29,7 +30,9 @@ problems=""
 report=""
 problem() { problems="${problems}$1"$'\n'; }
 
-# --- token -------------------------------------------------------------------
+# --- token (https GitLab remotes only) ----------------------------------------
+remote_url=$(git -C "$DATA_DIR" remote get-url origin 2>/dev/null)
+if [[ "$remote_url" == https://gitlab.com/* ]]; then
 token=$(sed -nE 's#^https://oauth2:([^@]+)@gitlab\.com$#\1#p' "$CRED" 2>/dev/null)
 if [ -z "$token" ]; then
   problem "no token in $CRED"
@@ -62,16 +65,19 @@ else
     *)   problem "could not ask GitLab about the token (HTTP $status)" ;;
   esac
 fi
+fi
 
 # --- push freshness ----------------------------------------------------------
 if cd "$DATA_DIR" 2>/dev/null && local_head=$(git rev-parse HEAD 2>/dev/null); then
   remote_head=$(git ls-remote origin refs/heads/main 2>/dev/null | cut -f1)
-  if [ "$local_head" = "$remote_head" ]; then
-    report="${report}GitLab is up to date at ${local_head:0:7}"$'\n'
+  if [ -z "$remote_head" ]; then
+    problem "could not read the mirror: unreachable, or access was refused"
+  elif [ "$local_head" = "$remote_head" ]; then
+    report="${report}mirror is up to date at ${local_head:0:7}"$'\n'
   else
     age=$(( $(date +%s) - $(git log -1 --format=%ct HEAD) ))
     if [ "$age" -gt "$MAX_UNPUSHED_SECS" ]; then
-      problem "GitLab is behind: ${local_head:0:7} has waited $((age / 60)) minutes; see ~/.local/state/obsydian-mirror.log"
+      problem "mirror is behind: ${local_head:0:7} has waited $((age / 60)) minutes; see ~/.local/state/obsydian-mirror.log"
     else
       report="${report}${local_head:0:7} not pushed yet ($((age / 60)) minutes old)"$'\n'
     fi
